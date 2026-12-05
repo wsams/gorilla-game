@@ -2,6 +2,8 @@
 
 [![Play here now](https://img.shields.io/badge/Play%20Here%20Now-▶%20Start%20Game-brightgreen?style=for-the-badge&logo=github)](https://wsams.github.io/gorilla-game/)
 
+![Gameplay Screenshot](screenshot-01.png)
+
 A classic Gorillas-style artillery game, built with pure HTML, CSS, and JavaScript. No build step, no dependencies — just open it and play.
 
 ## Features
