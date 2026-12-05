@@ -1,0 +1,9 @@
+{
+  "name": "gorilla-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A classic Gorillas-style artillery game built with HTML, CSS, and JavaScript",
+  "scripts": {
+    "semantic-release": "semantic-release"
+  }
+}

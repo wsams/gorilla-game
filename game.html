@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gorillas</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0b1d3a 0%, #16284d 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .game-container {
+            background: #0f1f3d;
+            padding: 20px 25px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+            text-align: center;
+        }
+
+        h1 {
+            color: #ffe066;
+            margin-bottom: 12px;
+            font-size: 2rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.4);
+            letter-spacing: 3px;
+        }
+
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding: 10px 16px;
+            background: #16284d;
+            border-radius: 10px;
+            color: #fff;
+        }
+
+        .player {
+            text-align: center;
+            min-width: 120px;
+        }
+
+        .player .name {
+            font-size: 0.8rem;
+            color: #8fb0d9;
+        }
+
+        .player .score {
+            font-size: 1.6rem;
+            font-weight: bold;
+            color: #ffe066;
+        }
+
+        .player.active .name {
+            color: #ffe066;
+        }
+
+        .turn {
+            font-size: 0.9rem;
+            color: #8fb0d9;
+            font-style: italic;
+        }
+
+        canvas {
+            border: 3px solid #2a5a95;
+            border-radius: 4px;
+            background: #001c5a;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .controls {
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            color: #cfe0f5;
+        }
+
+        .controls label {
+            font-size: 0.85rem;
+        }
+
+        .controls input {
+            width: 70px;
+            padding: 6px 8px;
+            font-size: 1rem;
+            border-radius: 6px;
+            border: 1px solid #3a6ea5;
+            background: #0f1f3d;
+            color: #ffe066;
+            text-align: center;
+        }
+
+        .controls input:focus {
+            outline: none;
+            border-color: #ffe066;
+        }
+
+        button {
+            background: linear-gradient(135deg, #ffe066 0%, #f5c542 100%);
+            border: none;
+            padding: 10px 26px;
+            font-size: 1rem;
+            font-weight: bold;
+            color: #1a1a2e;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(255, 224, 102, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .hint {
+            margin-top: 8px;
+            color: #6d8fb5;
+            font-size: 0.78rem;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.82);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .overlay-content {
+            text-align: center;
+            color: #fff;
+            background: #0f1f3d;
+            padding: 30px 40px;
+            border-radius: 15px;
+        }
+
+        .overlay h2 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: #ffe066;
+        }
+
+        .overlay .field {
+            margin: 12px 0;
+            text-align: left;
+        }
+
+        .overlay label {
+            display: block;
+            font-size: 0.85rem;
+            color: #8fb0d9;
+            margin-bottom: 4px;
+        }
+
+        .overlay input {
+            width: 100%;
+            padding: 8px 10px;
+            font-size: 1rem;
+            border-radius: 6px;
+            border: 1px solid #3a6ea5;
+            background: #16284d;
+            color: #ffe066;
+        }
+
+        .overlay p {
+            font-size: 1.1rem;
+            margin-bottom: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>GORILLAS</h1>
+
+        <div class="hud">
+            <div class="player" id="player1Box">
+                <div class="name" id="player1Name">Player 1</div>
+                <div class="score" id="player1Score">0</div>
+            </div>
+            <div class="turn" id="turnLabel">Setup to begin</div>
+            <div class="player" id="player2Box">
+                <div class="name" id="player2Name">Player 2</div>
+                <div class="score" id="player2Score">0</div>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas" width="640" height="350"></canvas>
+
+        <div class="controls">
+            <label for="angleInput">Angle</label>
+            <input type="number" id="angleInput" min="0" max="180" step="1" value="45">
+            <label for="velInput">Velocity</label>
+            <input type="number" id="velInput" min="0" max="360" step="1" value="50">
+            <button id="throwBtn">Throw</button>
+        </div>
+        <div class="hint">Angle 0&deg; = flat toward your opponent, 90&deg; = straight up. Watch the wind arrow at the bottom.</div>
+    </div>
+
+    <div class="overlay" id="setupOverlay">
+        <div class="overlay-content">
+            <h2>GORILLAS</h2>
+            <p>Hit your opponent with the exploding banana by adjusting angle and power for gravity, wind, and the city skyline.</p>
+            <div class="field">
+                <label>Player 1 name</label>
+                <input type="text" id="setupPlayer1" value="Player 1" maxlength="10">
+            </div>
+            <div class="field">
+                <label>Player 2 name</label>
+                <input type="text" id="setupPlayer2" value="Player 2" maxlength="10">
+            </div>
+            <div class="field">
+                <label>Play to how many points</label>
+                <input type="number" id="setupPoints" min="1" max="20" value="3">
+            </div>
+            <div class="field">
+                <label>Gravity (m/s&sup2;, Earth = 9.8)</label>
+                <input type="number" id="setupGravity" min="0.1" max="50" step="0.1" value="9.8">
+            </div>
+            <button id="startBtn">Start Game</button>
+        </div>
+    </div>
+
+    <div class="overlay hidden" id="gameOverOverlay">
+        <div class="overlay-content">
+            <h2 id="winnerTitle">GAME OVER</h2>
+            <p id="finalScores"></p>
+            <button id="playAgainBtn">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const ScrWidth = 640;
+        const ScrHeight = 350;
+        const BottomLine = 335;
+        const GHeight = 25;
+        const SunHt = 39;
+
+        // Palette
+        const SKY = '#001c5a';
+        const GORILLA = '#5a3a1a';
+        const SUN = '#ffd23f';
+        const EXPLOSION = '#ff5a2b';
+        const WINDOW = '#ffe066';
+        const WINDOW_ALT = '#4a5a6a';
+        const BUILDING_COLORS = ['#3a6ea5', '#4a7ab5', '#2a5a95', '#55749e'];
+
+        // Game state
+        let names = ['Player 1', 'Player 2'];
+        let target = 3;
+        let gravity = 9.8;
+        let scores = [0, 0];
+        let currentPlayer = 0;      // 0 = player 1, 1 = player 2
+        let buildings = [];         // {x, top, w, h, color}
+        let gorillas = [];          // {x, y} top-left reference
+        let wind = 0;
+        let sunShock = false;
+        let throwing = false;
+
+        // ===== Random helpers (matching FnRan = INT(RND*x)+1) =====
+        function randInt(n) {
+            return Math.floor(Math.random() * n) + 1;
+        }
+
+        // ===== Setup / HUD =====
+        function updateHud() {
+            document.getElementById('player1Name').textContent = names[0];
+            document.getElementById('player2Name').textContent = names[1];
+            document.getElementById('player1Score').textContent = scores[0];
+            document.getElementById('player2Score').textContent = scores[1];
+
+            const p1 = document.getElementById('player1Box');
+            const p2 = document.getElementById('player2Box');
+            p1.classList.toggle('active', currentPlayer === 0);
+            p2.classList.toggle('active', currentPlayer === 1);
+
+            document.getElementById('turnLabel').textContent =
+                names[currentPlayer] + "'s turn";
+        }
+
+        function setThrowEnabled(on) {
+            document.getElementById('throwBtn').disabled = !on;
+            document.getElementById('angleInput').disabled = !on;
+            document.getElementById('velInput').disabled = !on;
+        }
+
+        // ===== Drawing =====
+        function drawSun(shock) {
+            const x = ScrWidth / 2;
+            const y = 25;
+            const r = 12;
+
+            // clear old sun area
+            ctx.fillStyle = SKY;
+            ctx.fillRect(x - 22, y - 18, 44, 36);
+
+            ctx.strokeStyle = SUN;
+            ctx.fillStyle = SUN;
+            ctx.lineWidth = 1;
+
+            // rays
+            ctx.beginPath();
+            ctx.moveTo(x - 20, y); ctx.lineTo(x + 20, y);
+            ctx.moveTo(x, y - 15); ctx.lineTo(x, y + 15);
+            ctx.moveTo(x - 15, y - 10); ctx.lineTo(x + 15, y + 10);
+            ctx.moveTo(x - 15, y + 10); ctx.lineTo(x + 15, y - 10);
+            ctx.moveTo(x - 8, y - 13); ctx.lineTo(x + 8, y + 13);
+            ctx.moveTo(x - 8, y + 13); ctx.lineTo(x + 8, y - 13);
+            ctx.moveTo(x - 18, y - 5); ctx.lineTo(x + 18, y + 5);
+            ctx.moveTo(x - 18, y + 5); ctx.lineTo(x + 18, y - 5);
+            ctx.stroke();
+
+            // body
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // mouth
+            ctx.fillStyle = SKY;
+            if (shock) {
+                ctx.beginPath();
+                ctx.arc(x, y + 5, 3, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.strokeStyle = SKY;
+                ctx.beginPath();
+                ctx.arc(x, y, 8, (210 * Math.PI / 180), (330 * Math.PI / 180));
+                ctx.stroke();
+            }
+
+            // eyes
+            ctx.fillStyle = SKY;
+            ctx.beginPath();
+            ctx.arc(x - 3, y - 2, 1, 0, Math.PI * 2);
+            ctx.arc(x + 3, y - 2, 1, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawWindArrow() {
+            if (wind === 0) return;
+            const line = wind * 3 * (ScrWidth / 320);
+            const y = ScrHeight - 5;
+            const cx = ScrWidth / 2;
+            const arrowDir = wind > 0 ? -2 : 2;
+
+            ctx.strokeStyle = EXPLOSION;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(cx, y);
+            ctx.lineTo(cx + line, y);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(cx + line, y);
+            ctx.lineTo(cx + line + arrowDir, y - 2);
+            ctx.lineTo(cx + line + arrowDir, y + 2);
+            ctx.closePath();
+            ctx.fillStyle = EXPLOSION;
+            ctx.fill();
+        }
+
+        function drawCityscape() {
+            for (const b of buildings) {
+                // outline (background)
+                ctx.fillStyle = SKY;
+                ctx.fillRect(b.x - 1, b.top - 1, b.w + 2, (BottomLine - b.top) + 2);
+
+                // building body
+                ctx.fillStyle = b.color;
+                ctx.fillRect(b.x, b.top, b.w, BottomLine - b.top);
+
+                // windows
+                let c = b.x + 3;
+                while (c < b.x + b.w - 3) {
+                    for (let i = b.h - 3; i >= 7; i -= 15) {
+                        let winColor = WINDOW;
+                        if (randInt(4) === 1) winColor = WINDOW_ALT;
+                        ctx.fillStyle = winColor;
+                        ctx.fillRect(c, BottomLine - i, 3, 6);
+                    }
+                    c += 10;
+                }
+            }
+        }
+
+        function drawGorilla(gx, gy, arms) {
+            // arms: 'down', 'left' (left arm up), 'right' (right arm up)
+            ctx.fillStyle = GORILLA;
+            ctx.strokeStyle = GORILLA;
+
+            // body
+            ctx.fillRect(gx - 8, gy + 8, 15, 7);
+            ctx.fillRect(gx - 6, gy + 15, 11, 6);
+
+            // legs
+            ctx.fillRect(gx - 7, gy + 21, 4, 7);
+            ctx.fillRect(gx + 2, gy + 21, 4, 7);
+
+            // head
+            ctx.fillRect(gx - 4, gy, 7, 6);
+            ctx.fillRect(gx - 5, gy + 2, 9, 2);
+
+            // neck
+            ctx.fillRect(gx - 3, gy + 7, 5, 2);
+
+            // face (eyes / nose)
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(gx - 3, gy + 2, 5, 1);
+            ctx.fillRect(gx - 2, gy + 4, 1, 1);
+            ctx.fillRect(gx - 1, gy + 4, 1, 1);
+            ctx.fillRect(gx + 1, gy + 4, 1, 1);
+            ctx.fillRect(gx + 2, gy + 4, 1, 1);
+            ctx.fillStyle = GORILLA;
+
+            // arms
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            if (arms === 'left') {
+                // left arm up
+                ctx.moveTo(gx - 6, gy + 10);
+                ctx.lineTo(gx - 12, gy - 3);
+                ctx.moveTo(gx + 5, gy + 10);
+                ctx.lineTo(gx + 9, gy + 15);
+            } else if (arms === 'right') {
+                ctx.moveTo(gx - 6, gy + 10);
+                ctx.lineTo(gx - 10, gy + 15);
+                ctx.moveTo(gx + 5, gy + 10);
+                ctx.lineTo(gx + 11, gy - 3);
+            } else {
+                // both down
+                ctx.moveTo(gx - 6, gy + 10);
+                ctx.lineTo(gx - 10, gy + 15);
+                ctx.moveTo(gx + 5, gy + 10);
+                ctx.lineTo(gx + 9, gy + 15);
+            }
+            ctx.stroke();
+
+            // chest
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.arc(gx - 4, gy + 11, 2, 0, Math.PI * 2);
+            ctx.arc(gx + 4, gy + 11, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawBanana(x, y, rot) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot * Math.PI / 2);
+            ctx.fillStyle = SUN;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 6, 3, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#8b5a2b';
+            ctx.fillRect(4, -1, 3, 2);
+            ctx.restore();
+        }
+
+        function render() {
+            ctx.fillStyle = SKY;
+            ctx.fillRect(0, 0, ScrWidth, ScrHeight);
+
+            drawCityscape();
+            drawWindArrow();
+            drawSun(sunShock);
+            for (let i = 0; i < 2; i++) {
+                let arms = 'down';
+                if (throwing && currentPlayer === i) {
+                    arms = i === 0 ? 'left' : 'right';
+                }
+                drawGorilla(gorillas[i].x, gorillas[i].y, arms);
+            }
+        }
+
+        // ===== Cityscape generation (ported from MakeCityScape) =====
+        function makeCityScape() {
+            buildings = [];
+            let x = 2;
+            const slope = randInt(6);
+            let newHt;
+
+            if (slope === 1) newHt = 15;          // upward
+            else if (slope === 2) newHt = 130;    // downward
+            else if (slope >= 3 && slope <= 5) newHt = 15;  // V
+            else newHt = 130;                      // flat high
+
+            const HtInc = 10;
+            const DefBWidth = 37;
+            const RandomHeight = 120;
+            const MaxHeight = 0;
+
+            while (true) {
+                if (slope === 1) {
+                    newHt += HtInc;
+                } else if (slope === 2) {
+                    newHt -= HtInc;
+                } else if (slope === 3 || slope === 4 || slope === 5) {
+                    if (x > ScrWidth / 2) newHt -= 2 * HtInc;
+                    else newHt += 2 * HtInc;
+                }
+                // slope 6: flat
+
+                let BWidth = randInt(DefBWidth) + DefBWidth;
+                if (x + BWidth > ScrWidth) BWidth = ScrWidth - x - 2;
+
+                let BHeight = randInt(RandomHeight) + newHt;
+                if (BHeight < HtInc) BHeight = HtInc;
+                if (BottomLine - BHeight <= MaxHeight + GHeight) {
+                    BHeight = MaxHeight + GHeight - 5;
+                }
+
+                buildings.push({
+                    x: x,
+                    top: BottomLine - BHeight,
+                    w: BWidth,
+                    h: BHeight,
+                    color: BUILDING_COLORS[randInt(4) - 1]
+                });
+
+                x = x + BWidth + 2;
+                if (x > ScrWidth - HtInc) break;
+            }
+
+            // Wind
+            wind = randInt(10) - 5;
+            if (randInt(3) === 1) {
+                if (wind > 0) wind += randInt(10);
+                else wind -= randInt(10);
+            }
+        }
+
+        function placeGorillas() {
+            gorillas = [];
+            const XAdj = 14;
+            const YAdj = 30;
+            const last = buildings.length - 1;
+
+            for (let i = 0; i < 2; i++) {
+                let BNum;
+                if (i === 0) BNum = randInt(2);            // building 1 or 2 (0-indexed)
+                else BNum = last - randInt(2) + 1;          // last or last-1
+
+                BNum = Math.max(0, Math.min(last - 1, BNum));
+                const slotWidth = buildings[BNum + 1].x - buildings[BNum].x;
+                const gx = buildings[BNum].x + slotWidth / 2 - XAdj;
+                const gy = buildings[BNum].top - YAdj;
+                gorillas.push({ x: Math.round(gx), y: Math.round(gy) });
+            }
+        }
+
+        // ===== Round / flow =====
+        function newRound() {
+            sunShock = false;
+            makeCityScape();
+            placeGorillas();
+            currentPlayer = randInt(2) - 1;   // random starter
+            render();
+            updateHud();
+            setThrowEnabled(true);
+        }
+
+        function startMatch() {
+            names[0] = (document.getElementById('setupPlayer1').value || 'Player 1').slice(0, 10);
+            names[1] = (document.getElementById('setupPlayer2').value || 'Player 2').slice(0, 10);
+            target = parseInt(document.getElementById('setupPoints').value, 10) || 3;
+            gravity = parseFloat(document.getElementById('setupGravity').value) || 9.8;
+            scores = [0, 0];
+            document.getElementById('setupOverlay').classList.add('hidden');
+            document.getElementById('gameOverOverlay').classList.add('hidden');
+            newRound();
+        }
+
+        // ===== Projectile =====
+        function gorillaBox(i) {
+            return {
+                left: gorillas[i].x - 18,
+                right: gorillas[i].x + 17,
+                top: gorillas[i].y - 3,
+                bottom: gorillas[i].y + 30
+            };
+        }
+
+        function inBuilding(px, py) {
+            for (const b of buildings) {
+                if (px >= b.x && px <= b.x + b.w && py >= b.top && py <= BottomLine) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function inSun(px, py) {
+            const dx = px - ScrWidth / 2;
+            const dy = py - 25;
+            return (dx * dx + dy * dy) < 20 * 20 && py < SunHt;
+        }
+
+        const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+        async function doExplosion(x, y) {
+            const radius = ScrHeight / 50;
+            for (let c = 0; c <= radius; c += 0.5) {
+                render();
+                ctx.fillStyle = EXPLOSION;
+                ctx.beginPath();
+                ctx.arc(x, y, c, 0, Math.PI * 2);
+                ctx.fill();
+                await sleep(12);
+            }
+            for (let c = radius; c >= 0; c -= 0.5) {
+                render();
+                await sleep(12);
+            }
+            render();
+        }
+
+        async function explodeGorilla(playerIdx) {
+            const gx = gorillas[playerIdx].x;
+            const gy = gorillas[playerIdx].y;
+            const cx = gx;
+            const cy = gy + 10;
+            for (let r = 1; r <= 24; r += 2) {
+                render();
+                ctx.fillStyle = EXPLOSION;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fill();
+                await sleep(15);
+            }
+            render();
+        }
+
+        async function throwBanana() {
+            if (throwing) return;
+            throwing = true;
+            setThrowEnabled(false);
+
+            const p = currentPlayer;
+            const angleDeg = parseFloat(document.getElementById('angleInput').value) || 45;
+            const velocity = parseFloat(document.getElementById('velInput').value) || 50;
+
+            let angle = angleDeg;
+            if (p === 1) angle = 180 - angle;
+
+            const rad = angle * Math.PI / 180;
+            const initXVel = Math.cos(rad) * velocity;
+            const initYVel = Math.sin(rad) * velocity;
+
+            const gx = gorillas[p].x;
+            const gy = gorillas[p].y;
+            let startXPos = gx;
+            if (p === 1) startXPos = gx + 25;
+            const startYPos = gy - 7;
+
+            // toss animation
+            render();
+            await sleep(250);
+            render();
+
+            let t = 0;
+            let x = startXPos;
+            let y = startYPos;
+            let playerHit = -1;   // -1 = none
+            let selfHit = velocity < 2;
+            let prevX, prevY;
+
+            while (true) {
+                x = startXPos + (initXVel * t) + (0.5 * (wind / 5) * t * t);
+                y = startYPos + ((-1 * (initYVel * t)) + (0.5 * gravity * t * t)) * (ScrHeight / 350);
+
+                // off screen
+                if (x >= ScrWidth - 10 || x <= 3 || y >= ScrHeight - 3) break;
+                if (y < 0) { t += 0.1; continue; }
+
+                // sun hit (visual only)
+                if (inSun(x, y)) {
+                    if (!sunShock) { sunShock = true; render(); }
+                }
+
+                // gorilla hit
+                let hitGorilla = -1;
+                for (let i = 0; i < 2; i++) {
+                    const b = gorillaBox(i);
+                    if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) {
+                        hitGorilla = i;
+                        break;
+                    }
+                }
+                if (hitGorilla >= 0) {
+                    playerHit = hitGorilla;
+                    break;
+                }
+
+                // building hit
+                if (inBuilding(x, y)) break;
+
+                // draw banana
+                render();
+                drawBanana(x, y, Math.floor(t * 10) % 4);
+                prevX = x;
+                prevY = y;
+
+                t += 0.1;
+                await sleep(20);
+            }
+
+            // Resolve
+            if (playerHit >= 0) {
+                await explodeGorilla(playerHit);
+                if (playerHit === p) {
+                    // hit own gorilla -> opponent scores
+                    scores[1 - p]++;
+                } else {
+                    scores[p]++;
+                }
+                updateHud();
+
+                if (scores[p] >= target || scores[1 - p] >= target) {
+                    await sleep(600);
+                    gameOver();
+                } else {
+                    await sleep(600);
+                    newRound();
+                }
+            } else {
+                if (selfHit) {
+                    // weak throw falls on self
+                    await explodeGorilla(p);
+                    scores[1 - p]++;
+                    updateHud();
+                    if (scores[1 - p] >= target) {
+                        await sleep(600);
+                        gameOver();
+                    } else {
+                        await sleep(600);
+                        newRound();
+                    }
+                } else {
+                    await doExplosion(x, y);
+                    currentPlayer = 1 - currentPlayer;
+                    updateHud();
+                }
+            }
+
+            throwing = false;
+            setThrowEnabled(true);
+        }
+
+        function gameOver() {
+            setThrowEnabled(false);
+            const winner = scores[0] >= target ? 0 : (scores[1] >= target ? 1 : (scores[0] > scores[1] ? 0 : 1));
+            document.getElementById('winnerTitle').textContent =
+                scores[0] === scores[1] ? 'TIE GAME' : names[winner] + ' WINS!';
+            document.getElementById('finalScores').textContent =
+                names[0] + ': ' + scores[0] + '  -  ' + names[1] + ': ' + scores[1];
+            document.getElementById('gameOverOverlay').classList.remove('hidden');
+        }
+
+        // ===== Wire up =====
+        document.getElementById('startBtn').addEventListener('click', startMatch);
+        document.getElementById('playAgainBtn').addEventListener('click', () => {
+            document.getElementById('gameOverOverlay').classList.add('hidden');
+            document.getElementById('setupOverlay').classList.remove('hidden');
+        });
+        document.getElementById('throwBtn').addEventListener('click', throwBanana);
+
+        document.getElementById('setupPlayer1').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') startMatch();
+        });
+        document.getElementById('setupPlayer2').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') startMatch();
+        });
+        document.getElementById('setupPoints').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') startMatch();
+        });
+        document.getElementById('setupGravity').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') startMatch();
+        });
+        document.getElementById('angleInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') throwBanana();
+        });
+        document.getElementById('velInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') throwBanana();
+        });
+
+        // Initial render (empty skyline behind setup overlay)
+        ctx.fillStyle = SKY;
+        ctx.fillRect(0, 0, ScrWidth, ScrHeight);
+        drawSun(false);
+        updateHud();
+    </script>
+</body>
+</html>
