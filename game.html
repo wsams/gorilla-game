@@ -293,6 +293,10 @@
         let wind = 0;
         let sunShock = false;
         let throwing = false;
+        let playerSettings = [
+            { angle: 45, velocity: 50 },
+            { angle: 45, velocity: 50 }
+        ];
 
         // ===== Random helpers (matching FnRan = INT(RND*x)+1) =====
         function randInt(n) {
@@ -319,6 +323,25 @@
             document.getElementById('throwBtn').disabled = !on;
             document.getElementById('angleInput').disabled = !on;
             document.getElementById('velInput').disabled = !on;
+        }
+
+        function saveSettings(idx) {
+            const a = parseFloat(document.getElementById('angleInput').value);
+            const v = parseFloat(document.getElementById('velInput').value);
+            if (!isNaN(a)) playerSettings[idx].angle = a;
+            if (!isNaN(v)) playerSettings[idx].velocity = v;
+        }
+
+        function loadSettings(idx) {
+            document.getElementById('angleInput').value = playerSettings[idx].angle;
+            document.getElementById('velInput').value = playerSettings[idx].velocity;
+        }
+
+        function switchPlayer() {
+            saveSettings(currentPlayer);
+            currentPlayer = 1 - currentPlayer;
+            loadSettings(currentPlayer);
+            updateHud();
         }
 
         // ===== Drawing =====
@@ -607,6 +630,7 @@
             makeCityScape();
             placeGorillas();
             currentPlayer = randInt(2) - 1;   // random starter
+            loadSettings(currentPlayer);
             render();
             updateHud();
             setThrowEnabled(true);
@@ -618,6 +642,7 @@
             target = parseInt(document.getElementById('setupPoints').value, 10) || 3;
             gravity = parseFloat(document.getElementById('setupGravity').value) || 9.8;
             scores = [0, 0];
+            playerSettings = [{ angle: 45, velocity: 50 }, { angle: 45, velocity: 50 }];
             document.getElementById('setupOverlay').classList.add('hidden');
             document.getElementById('gameOverOverlay').classList.add('hidden');
             newRound();
@@ -695,6 +720,7 @@
             setThrowEnabled(false);
 
             const p = currentPlayer;
+            saveSettings(p);
             const angleDeg = parseFloat(document.getElementById('angleInput').value) || 45;
             const velocity = parseFloat(document.getElementById('velInput').value) || 50;
 
@@ -805,12 +831,10 @@
                     // carve a chunk out of the building so later shots can drill through
                     holes.push({ x: Math.round(x), y: Math.round(y), r: ScrHeight / 50 * 3 });
                     await doExplosion(x, y);
-                    currentPlayer = 1 - currentPlayer;
-                    updateHud();
+                    switchPlayer();
                 } else {
                     // offscreen: no explosion, just switch player
-                    currentPlayer = 1 - currentPlayer;
-                    updateHud();
+                    switchPlayer();
                 }
             }
 
