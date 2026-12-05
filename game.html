@@ -287,8 +287,9 @@
         let gravity = 9.8;
         let scores = [0, 0];
         let currentPlayer = 0;      // 0 = player 1, 1 = player 2
-        let buildings = [];         // {x, top, w, h, color}
+        let buildings = [];         // {x, top, w, h, color, windows[]}
         let gorillas = [];          // {x, y} top-left reference
+        let holes = [];             // {x, y, r} carved into buildings
         let wind = 0;
         let sunShock = false;
         let throwing = false;
@@ -405,17 +406,19 @@
                 ctx.fillStyle = b.color;
                 ctx.fillRect(b.x, b.top, b.w, BottomLine - b.top);
 
-                // windows
-                let c = b.x + 3;
-                while (c < b.x + b.w - 3) {
-                    for (let i = b.h - 3; i >= 7; i -= 15) {
-                        let winColor = WINDOW;
-                        if (randInt(4) === 1) winColor = WINDOW_ALT;
-                        ctx.fillStyle = winColor;
-                        ctx.fillRect(c, BottomLine - i, 3, 6);
-                    }
-                    c += 10;
+                // windows (precomputed at generation time so they don't flicker)
+                for (const w of b.windows) {
+                    ctx.fillStyle = w.color;
+                    ctx.fillRect(w.x, w.y, w.w, w.h);
                 }
+            }
+
+            // holes carved out by explosions
+            ctx.fillStyle = SKY;
+            for (const h of holes) {
+                ctx.beginPath();
+                ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+                ctx.fill();
             }
         }
 
@@ -546,12 +549,24 @@
                     BHeight = MaxHeight + GHeight - 5;
                 }
 
+                // Precompute windows (deterministic per building)
+                const windows = [];
+                let c = x + 3;
+                while (c < x + BWidth - 3) {
+                    for (let i = BHeight - 3; i >= 7; i -= 15) {
+                        const color = (randInt(4) === 1) ? WINDOW_ALT : WINDOW;
+                        windows.push({ x: c, y: BottomLine - i, w: 3, h: 6, color });
+                    }
+                    c += 10;
+                }
+
                 buildings.push({
                     x: x,
                     top: BottomLine - BHeight,
                     w: BWidth,
                     h: BHeight,
-                    color: BUILDING_COLORS[randInt(4) - 1]
+                    color: BUILDING_COLORS[randInt(4) - 1],
+                    windows: windows
                 });
 
                 x = x + BWidth + 2;
@@ -588,6 +603,7 @@
         // ===== Round / flow =====
         function newRound() {
             sunShock = false;
+            holes = [];
             makeCityScape();
             placeGorillas();
             currentPlayer = randInt(2) - 1;   // random starter
@@ -620,6 +636,12 @@
         function inBuilding(px, py) {
             for (const b of buildings) {
                 if (px >= b.x && px <= b.x + b.w && py >= b.top && py <= BottomLine) {
+                    // Ignore areas already carved out by previous explosions
+                    for (const h of holes) {
+                        const dx = px - h.x;
+                        const dy = py - h.y;
+                        if (dx * dx + dy * dy < h.r * h.r) return false;
+                    }
                     return true;
                 }
             }
@@ -635,7 +657,7 @@
         const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
         async function doExplosion(x, y) {
-            const radius = ScrHeight / 50;
+            const radius = ScrHeight / 50 * 3;
             for (let c = 0; c <= radius; c += 0.5) {
                 render();
                 ctx.fillStyle = EXPLOSION;
@@ -699,6 +721,7 @@
             let y = startYPos;
             let playerHit = -1;   // -1 = none
             let selfHit = velocity < 2;
+            let impactType = 'none';   // 'none' | 'offscreen' | 'building'
             let prevX, prevY;
 
             while (true) {
@@ -706,8 +729,11 @@
                 y = startYPos + ((-1 * (initYVel * t)) + (0.5 * gravity * t * t)) * (ScrHeight / 350);
 
                 // off screen
-                if (x >= ScrWidth - 10 || x <= 3 || y >= ScrHeight - 3) break;
-                if (y < 0) { t += 0.1; continue; }
+                if (x >= ScrWidth - 10 || x <= 3 || y >= ScrHeight - 3) {
+                    impactType = 'offscreen';
+                    break;
+                }
+                if (y < 0) { render(); t += 0.1; await sleep(20); continue; }
 
                 // sun hit (visual only)
                 if (inSun(x, y)) {
@@ -729,7 +755,10 @@
                 }
 
                 // building hit
-                if (inBuilding(x, y)) break;
+                if (inBuilding(x, y)) {
+                    impactType = 'building';
+                    break;
+                }
 
                 // draw banana
                 render();
@@ -772,8 +801,14 @@
                         await sleep(600);
                         newRound();
                     }
-                } else {
+                } else if (impactType === 'building') {
+                    // carve a chunk out of the building so later shots can drill through
+                    holes.push({ x: Math.round(x), y: Math.round(y), r: ScrHeight / 50 * 3 });
                     await doExplosion(x, y);
+                    currentPlayer = 1 - currentPlayer;
+                    updateHud();
+                } else {
+                    // offscreen: no explosion, just switch player
                     currentPlayer = 1 - currentPlayer;
                     updateHud();
                 }
